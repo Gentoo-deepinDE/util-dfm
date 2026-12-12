@@ -1,0 +1,154 @@
+{
+    "version": "1.0.0",
+    "groups": [
+        {
+            "name": "filetype",
+            "version": "1.0.0",
+            "locale": "zh-CN",
+            "rules": [
+                {
+                    "id": "filetype_word",
+                    "pattern": "word|docx|doc",
+                    "description": "Word documents",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "extensions": ["doc", "docx"],
+                        "fileTypes": ["doc"]
+                    }
+                },
+                {
+                    "id": "filetype_pdf",
+                    "pattern": "pdf",
+                    "description": "PDF documents",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "extensions": ["pdf"]
+                    }
+                },
+                {
+                    "id": "filetype_excel",
+                    "pattern": "excel|xlsx|xls",
+                    "description": "Excel spreadsheets",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "extensions": ["xls", "xlsx"],
+                        "fileTypes": ["doc"]
+                    }
+                },
+                {
+                    "id": "filetype_ppt",
+                    "pattern": "pptx|ppt",
+                    "description": "PowerPoint presentations",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "extensions": ["ppt", "pptx"]
+                    }
+                },
+                {
+                    "id": "filetype_document_general",
+                    "pattern": "文档|报告|文章|方案|文本|资料|笔记|稿件",
+                    "description": "Generic documents (fallback)",
+                    "enabled": true,
+                    "priority": 100,
+                    "metadata": {
+                        "extensions": ["rtf","odt","ods","odp","odg","docx","xlsx","et","pptx","ppsx","md","xls","xlsb","doc","dot","wps","ppt","pps","txt","pdf","dps","sh","json","yaml","ini","bat","sql","uof","ofd","pot","docm","dotx","dotm","wpt","uot","uott","uot3","uott3","ott","eig","otl"],
+                        "fileTypes": ["doc"],
+                        "general": true
+                    }
+                },
+                {
+                    "id": "filetype_spreadsheet_general",
+                    "pattern": "表格|统计表|报表|名单|数据表|数据|明细",
+                    "description": "Generic spreadsheets (fallback)",
+                    "enabled": true,
+                    "priority": 100,
+                    "metadata": {
+                        "extensions": ["xls", "xlsx", "csv", "ods", "et", "xlsm", "xlt", "xltx", "xltm", "ett", "uos", "uost", "uos3", "uost3", "ots", "tsv", "dbt"],
+                        "fileTypes": ["doc"],
+                        "general": true
+                    }
+                },
+                {
+                    "id": "filetype_presentation_general",
+                    "pattern": "幻灯片|演示文稿|汇报|课件|宣讲",
+                    "description": "Generic presentations (fallback)",
+                    "enabled": true,
+                    "priority": 100,
+                    "metadata": {
+                        "extensions": ["ppt", "pptx", "dps", "odp", "pptm", "ppsm", "potx", "potm", "dpt", "uop", "uopt", "uop3", "uopt3", "otp"],
+                        "general": true
+                    }
+                },
+                {
+                    "id": "filetype_image",
+                    "pattern": "图片|照片|截图|壁纸|海报|相片|表情包|图",
+                    "description": "Images",
+                    "enabled": true,
+                    "priority": 150,
+                    "metadata": {
+                        "extensions": ["ani","avif","avifs","bmp","bw","dci","eps","epsf","epsi","exr","gif","heic","heif","heis","heix","icns","ico","jpe","jpeg","jpg","kra","mng","ora","pcx","pic","png","psd","raf","ras","raw","rgb","rgba","sgi","svg","svgz","tga","tif","tiff","wbmp","webp","wmf","xcf","cr2","crw","nef","dng","arw","orf","rw2","pef","srw","mrw","x3f","dcr","kdc","3fr","nrw","mef","iiq","sr2","erf","mos","rwl"],
+                        "fileTypes": ["pic"]
+                    }
+                },
+                {
+                    "id": "filetype_video",
+                    "pattern": "视频|录像|电影|动画|短片|片子",
+                    "description": "Videos",
+                    "enabled": true,
+                    "priority": 150,
+                    "metadata": {
+                        "extensions": ["3g2","3gp","3gp2","3gpp","amr","amv","asf","asx","avi","bdmv","bik","d2v","divx","drc","dsa","dsm","dss","dsv","evo","f4v","flc","fli","flic","flv","hdmov","ifo","ivf","m1v","m2p","m2t","m2ts","m2v","m4b","m4p","m4v","mkv","mp2v","mp4","mp4v","mpe","mpeg","mpg","mpls","mpv2","mpv4","mov","mts","ogm","ogv","pss","pva","qt","ram","ratdvd","rm","rmm","rmvb","roq","rpm","smil","smk","swf","tp","tpr","vob","vp6","webm","wm","wmp","wmv"],
+                        "fileTypes": ["video"]
+                    }
+                },
+                {
+                    "id": "filetype_audio",
+                    "pattern": "音频|音乐|录音|歌|语音",
+                    "description": "Audio files",
+                    "enabled": true,
+                    "priority": 150,
+                    "metadata": {
+                        "extensions": ["aac","ac3","aif","aifc","aiff","au","cda","dts","fla","flac","it","m1a","m2a","m3u","m4a","mid","midi","mka","mod","mp2","mp3","mpa","ogg","opus","ra","rmi","spc","snd","umx","voc","wav","wma","xm","ape"],
+                        "fileTypes": ["audio"]
+                    }
+                },
+                {
+                    "id": "filetype_archive",
+                    "pattern": "压缩包|归档|源码包|打包文件",
+                    "description": "Archive files",
+                    "enabled": true,
+                    "priority": 150,
+                    "metadata": {
+                        "extensions": ["7z","ace","arj","bz2","cab","gz","gzip","jar","r00","r01","r02","r03","r04","r05","r06","r07","r08","r09","r10","r11","r12","r13","r14","r15","r16","r17","r18","r19","r20","r21","r22","r23","r24","r25","r26","r27","r28","r29","rar","tar","tgz","z","zip"],
+                        "fileTypes": ["archive"]
+                    }
+                },
+                {
+                    "id": "filetype_application",
+                    "pattern": "安装包|软件|应用|脚本|程序|包(?!含)",
+                    "description": "Application packages",
+                    "enabled": true,
+                    "priority": 150,
+                    "metadata": {
+                        "extensions": ["deb", "AppImage", "sh", "py", "bin", "run", "desktop"],
+                        "fileTypes": ["app"]
+                    }
+                },
+                {
+                    "id": "filetype_design_source",
+                    "pattern": "源文件|设计稿|矢量图|工程文件",
+                    "description": "Design source files",
+                    "enabled": true,
+                    "priority": 160,
+                    "metadata": {
+                        "extensions": ["psd", "ai", "fig", "sketch"]
+                    }
+                }
+            ]
+        }
+    ]
+}

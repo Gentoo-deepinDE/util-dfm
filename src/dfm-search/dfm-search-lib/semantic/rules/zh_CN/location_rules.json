@@ -1,0 +1,94 @@
+{
+    "version": "1.0.0",
+    "groups": [
+        {
+            "name": "location",
+            "version": "1.0.0",
+            "locale": "zh-CN",
+            "rules": [
+                {
+                    "id": "loc_desktop",
+                    "pattern": "桌面|屏幕上|电脑桌面",
+                    "description": "Desktop directory",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "xdg_type": "desktop",
+                        "include_hidden": false
+                    }
+                },
+                {
+                    "id": "loc_download",
+                    "pattern": "下载|下载目录|下下来的|浏览器下载",
+                    "description": "Downloads directory",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "xdg_type": "download",
+                        "include_hidden": false
+                    }
+                },
+                {
+                    "id": "loc_documents_dir",
+                    "pattern": "文档里|文档下|文档中|我的文档|文档目录|文档文件夹|文档库",
+                    "description": "Documents directory (must contain directory/folder word)",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "xdg_type": "documents",
+                        "include_hidden": false
+                    }
+                },
+                {
+                    "id": "loc_pictures_dir",
+                    "pattern": "图片里|图片下|图片中|图片目录|图片文件夹|照片目录|照片文件夹|相册里|图片库",
+                    "description": "Pictures directory (must contain directory/folder word)",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "xdg_type": "pictures",
+                        "include_hidden": false
+                    }
+                },
+                {
+                    "id": "loc_music_dir",
+                    "pattern": "音乐里|音乐下|音乐中|音乐目录|音乐文件夹",
+                    "description": "Music directory (must contain directory/folder word)",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "xdg_type": "music",
+                        "include_hidden": false
+                    }
+                },
+                {
+                    "id": "loc_videos_dir",
+                    "pattern": "视频里|视频下|视频中|视频目录|视频文件夹|电影目录|电影文件夹",
+                    "description": "Videos directory (must contain directory/folder word)",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "xdg_type": "movies",
+                        "include_hidden": false
+                    }
+                },
+                {
+                    "id": "loc_wechat_data",
+                    "pattern": "微信发给我的|微信发我的|微信接收的|微信群里的|微信群里|微信群|微信里|微信|vx|wechat",
+                    "description": "WeChat received files directory — longer patterns first for maximal span consumption",
+                    "enabled": true,
+                    "priority": 180,
+                    "metadata": {
+                        "custom_path": [
+                            "Documents/xwechat_files/*/msg/file",
+                            "Documents/xwechat_files/*/msg/video"
+                        ],
+                        "exclude_patterns": ["*_thumb.jpg", "[0-9][0-9][0-9][0-9]-[0-9][0-9]"],
+                        "include_hidden": false,
+                        "im_received": true
+                    }
+                }
+            ]
+        }
+    ]
+}

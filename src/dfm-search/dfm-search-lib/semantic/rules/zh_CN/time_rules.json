@@ -1,0 +1,537 @@
+{
+    "version": "1.0.0",
+    "groups": [
+        {
+            "name": "time",
+            "version": "1.0.0",
+            "locale": "zh-CN",
+            "rules": [
+                {
+                    "id": "time_today",
+                    "pattern": "今天|今日份|今日",
+                    "description": "Today",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "type": "preset",
+                        "preset": "today"
+                    }
+                },
+                {
+                    "id": "time_yesterday",
+                    "pattern": "昨天上午|昨天下午|昨天晚上|昨天|昨日|昨晚",
+                    "description": "Yesterday",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "type": "preset",
+                        "preset": "yesterday"
+                    }
+                },
+                {
+                    "id": "time_day_before_yesterday",
+                    "pattern": "前天",
+                    "description": "Day before yesterday",
+                    "enabled": true,
+                    "priority": 200,
+                    "metadata": {
+                        "type": "preset",
+                        "preset": "day_before_yesterday"
+                    }
+                },
+                {
+                    "id": "time_this_week",
+                    "pattern": "本周|这周|这个星期|这一个星期",
+                    "description": "This week",
+                    "enabled": true,
+                    "priority": 190,
+                    "metadata": {
+                        "type": "preset",
+                        "preset": "this_week"
+                    }
+                },
+                {
+                    "id": "time_last_week",
+                    "pattern": "上周|上个星期|上星期|上一个星期",
+                    "description": "Last week",
+                    "enabled": true,
+                    "priority": 190,
+                    "metadata": {
+                        "type": "preset",
+                        "preset": "last_week"
+                    }
+                },
+                {
+                    "id": "time_this_month",
+                    "pattern": "本月|这个月|当月",
+                    "description": "This month",
+                    "enabled": true,
+                    "priority": 180,
+                    "metadata": {
+                        "type": "preset",
+                        "preset": "this_month"
+                    }
+                },
+                {
+                    "id": "time_last_month",
+                    "pattern": "上个月|上月",
+                    "description": "Last month",
+                    "enabled": true,
+                    "priority": 180,
+                    "metadata": {
+                        "type": "preset",
+                        "preset": "last_month"
+                    }
+                },
+                {
+                    "id": "time_this_year",
+                    "pattern": "今年|本年|这年",
+                    "description": "This year",
+                    "enabled": true,
+                    "priority": 170,
+                    "metadata": {
+                        "type": "preset",
+                        "preset": "this_year"
+                    }
+                },
+                {
+                    "id": "time_last_year",
+                    "pattern": "去年一整年|去年|上一年",
+                    "description": "Last year",
+                    "enabled": true,
+                    "priority": 170,
+                    "metadata": {
+                        "type": "preset",
+                        "preset": "last_year"
+                    }
+                },
+                {
+                    "id": "time_last_year_month",
+                    "pattern": "(?:去年|上一年)(?<month>(?:\\d{1,2}|[零一二两三四五六七八九十]{1,3}))月份?",
+                    "description": "Last year + month (e.g. 去年12月, 上一年三月)",
+                    "enabled": true,
+                    "priority": 175,
+                    "metadata": {
+                        "type": "preset_year_month",
+                        "preset": "last_year",
+                        "digit_map": {
+                            "零": 0,
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_this_year_month",
+                    "pattern": "(?:今年|本年|这年)(?<month>(?:\\d{1,2}|[零一二两三四五六七八九十]{1,3}))月份?",
+                    "description": "This year + month (e.g. 今年3月, 本年十二月)",
+                    "enabled": true,
+                    "priority": 175,
+                    "metadata": {
+                        "type": "preset_year_month",
+                        "preset": "this_year",
+                        "digit_map": {
+                            "零": 0,
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_this_week_day",
+                    "pattern": "(?:本周|这周|这个星期|这一个星期)(?<weekday>[一二三四五六日天])",
+                    "description": "This week + weekday (e.g. 本周三, 这周星期五)",
+                    "enabled": true,
+                    "priority": 195,
+                    "metadata": {
+                        "type": "preset_week_day",
+                        "preset": "this_week",
+                        "weekday_map": {
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "日": 7,
+                            "天": 7
+                        }
+                    }
+                },
+                {
+                    "id": "time_last_week_day",
+                    "pattern": "(?:上周|上个星期|上星期|上一个星期)(?<weekday>[一二三四五六日天])",
+                    "description": "Last week + weekday (e.g. 上周三, 上个星期五)",
+                    "enabled": true,
+                    "priority": 195,
+                    "metadata": {
+                        "type": "preset_week_day",
+                        "preset": "last_week",
+                        "weekday_map": {
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "日": 7,
+                            "天": 7
+                        }
+                    }
+                },
+                {
+                    "id": "time_this_month_day",
+                    "pattern": "(?:本月|这个月|当月)(?<day>(?:\\d{1,2}|[零一二两三四五六七八九十]{1,3}))[日号]",
+                    "description": "This month + day (e.g. 本月5号, 当月十五日)",
+                    "enabled": true,
+                    "priority": 185,
+                    "metadata": {
+                        "type": "preset_month_day",
+                        "preset": "this_month",
+                        "digit_map": {
+                            "零": 0,
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_last_month_day",
+                    "pattern": "(?:上个月|上月)(?<day>(?:\\d{1,2}|[零一二两三四五六七八九十]{1,3}))[日号]",
+                    "description": "Last month + day (e.g. 上个月5号, 上月十五日)",
+                    "enabled": true,
+                    "priority": 185,
+                    "metadata": {
+                        "type": "preset_month_day",
+                        "preset": "last_month",
+                        "digit_map": {
+                            "零": 0,
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_exact_year",
+                    "pattern": "(?<year>\\d{2,4}|[零〇一二三四五六七八九]{2,4})年",
+                    "description": "Exact year (e.g. 2025年, 25年, 二五年, 二零二五年)",
+                    "enabled": true,
+                    "priority": 120,
+                    "metadata": {
+                        "type": "custom",
+                        "format": "year",
+                        "digit_map": {
+                            "零": 0,
+                            "〇": 0,
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_exact_month_current_year",
+                    "pattern": "(?<month>(?:\\d{1,2}|[零一二两三四五六七八九十]{1,3}))月份?",
+                    "description": "Month this year (e.g. 12月, 5月份)",
+                    "enabled": true,
+                    "priority": 120,
+                    "metadata": {
+                        "type": "custom",
+                        "format": "month",
+                        "digit_map": {
+                            "零": 0,
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_exact_year_month",
+                    "pattern": "(?<year>\\d{2,4}|[零〇一二三四五六七八九]{2,4})[年\\./\\-](?<month>(?:\\d{1,2}|[零一二两三四五六七八九十]{1,3}))(?:月份?)?",
+                    "description": "Exact year-month (e.g. 2025年12月, 25年12月, 二五年十二月, 二零二五年12月)",
+                    "enabled": true,
+                    "priority": 140,
+                    "metadata": {
+                        "type": "custom",
+                        "format": "year_month",
+                        "digit_map": {
+                            "零": 0,
+                            "〇": 0,
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_exact_date_current_year",
+                    "pattern": "(?<month>(?:\\d{1,2}|[零一二两三四五六七八九十]{1,3}))月(?<day>(?:\\d{1,2}|[零一二两三四五六七八九十]{1,3}))[日号]",
+                    "description": "Exact date this year (e.g. 12月5日, 3月8号)",
+                    "enabled": true,
+                    "priority": 140,
+                    "metadata": {
+                        "type": "custom",
+                        "format": "date",
+                        "digit_map": {
+                            "零": 0,
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_exact_full_date",
+                    "pattern": "(?<year>\\d{2,4}|[零〇一二三四五六七八九]{2,4})[年\\./\\-](?<month>(?:\\d{1,2}|[零一二两三四五六七八九十]{1,3}))[月\\./\\-](?<day>(?:\\d{1,2}|[零一二两三四五六七八九十]{1,3}))[日号]?",
+                    "description": "Exact full date (e.g. 2025年12月5日, 2025-12-05, 二零二五年十二月五日)",
+                    "enabled": true,
+                    "priority": 160,
+                    "metadata": {
+                        "type": "custom",
+                        "format": "full_date",
+                        "digit_map": {
+                            "零": 0,
+                            "〇": 0,
+                            "一": 1,
+                            "二": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_just_now",
+                    "pattern": "这会儿|刚才|刚刚|刚",
+                    "description": "Just now (last 2 hours)",
+                    "enabled": true,
+                    "priority": 80,
+                    "metadata": {
+                        "type": "relative",
+                        "relative_id": "just_now",
+                        "ago_start_seconds": 7200,
+                        "ago_end_seconds": 0
+                    }
+                },
+                {
+                    "id": "time_recent_days",
+                    "pattern": "这阵子|近期|最近|这几天",
+                    "description": "Recent days (last 3 days)",
+                    "enabled": true,
+                    "priority": 80,
+                    "metadata": {
+                        "type": "relative",
+                        "relative_id": "recent_days",
+                        "ago_start_seconds": 259200,
+                        "ago_end_seconds": 0
+                    }
+                },
+                {
+                    "id": "time_recent_dynamic_days",
+                    "pattern": "最?近(?<value>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?天|过去(?<value2>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?天|前(?<value3>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?天|近(?<value4>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?天",
+                    "description": "Recent N days (e.g. 最近3天, 最近三天, 近1周, 过去七天)",
+                    "enabled": true,
+                    "priority": 150,
+                    "metadata": {
+                        "type": "relative_dynamic",
+                        "default_unit": "days",
+                        "digit_map": {
+                            "零": 0,
+                            "一": 1,
+                            "二": 2,
+                            "两": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_recent_dynamic_hours",
+                    "pattern": "最?近(?<value>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?小时|过去(?<value2>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?小时|近(?<value3>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?小时|前(?<value4>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?小时",
+                    "description": "Recent N hours (e.g. 最近2小时, 最近两小时, 近一小时)",
+                    "enabled": true,
+                    "priority": 150,
+                    "metadata": {
+                        "type": "relative_dynamic",
+                        "default_unit": "hours",
+                        "digit_map": {
+                            "零": 0,
+                            "一": 1,
+                            "二": 2,
+                            "两": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_recent_dynamic_weeks",
+                    "pattern": "最?近(?<value>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?周|过去(?<value2>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?周|近(?<value3>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?周|前(?<value4>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?周",
+                    "description": "Recent N weeks (e.g. 最近2周, 最近两周, 近一周)",
+                    "enabled": true,
+                    "priority": 150,
+                    "metadata": {
+                        "type": "relative_dynamic",
+                        "default_unit": "weeks",
+                        "digit_map": {
+                            "零": 0,
+                            "一": 1,
+                            "二": 2,
+                            "两": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_recent_dynamic_months",
+                    "pattern": "最?近(?<value>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?月|过去(?<value2>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?月|近(?<value3>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?月|前(?<value4>[一二两三四五六七八九十百千万\\d]+)\\s*(?:个)?月",
+                    "description": "Recent N months (e.g. 最近3个月, 最近三个月, 近一月)",
+                    "enabled": true,
+                    "priority": 150,
+                    "metadata": {
+                        "type": "relative_dynamic",
+                        "default_unit": "months",
+                        "digit_map": {
+                            "零": 0,
+                            "一": 1,
+                            "二": 2,
+                            "两": 2,
+                            "三": 3,
+                            "四": 4,
+                            "五": 5,
+                            "六": 6,
+                            "七": 7,
+                            "八": 8,
+                            "九": 9,
+                            "十": 10
+                        },
+                        "tens_unit": "十"
+                    }
+                },
+                {
+                    "id": "time_past_few_days",
+                    "pattern": "那些天|之前几天|前几天",
+                    "description": "Past few days (3-7 days ago)",
+                    "enabled": true,
+                    "priority": 80,
+                    "metadata": {
+                        "type": "relative",
+                        "relative_id": "past_few_days",
+                        "ago_start_seconds": 604800,
+                        "ago_end_seconds": 259200
+                    }
+                },
+                {
+                    "id": "time_a_while_ago",
+                    "pattern": "早些时候|以前|之前",
+                    "description": "A while ago (beyond 30 days)",
+                    "enabled": true,
+                    "priority": 80,
+                    "metadata": {
+                        "type": "relative",
+                        "relative_id": "a_while_ago",
+                        "ago_start_seconds": -1,
+                        "ago_end_seconds": 2592000
+                    }
+                }
+            ]
+        }
+    ]
+}
