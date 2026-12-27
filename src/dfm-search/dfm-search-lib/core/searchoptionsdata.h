@@ -4,6 +4,7 @@
 #ifndef SEARCHOPTIONSDATA_H
 #define SEARCHOPTIONSDATA_H
 
+#include <QList>
 #include <QVariantHash>
 #include <QStringList>
 
@@ -29,6 +30,7 @@ public:
 
     // Public data fields
     SearchMethod method;   ///< The search method to use
+    SearchScope scope;   ///< The search scope (whole subtree or current folder only)
     bool caseSensitive;   ///< Whether search is case sensitive
     QString searchPath;   ///< The path to search in
     QStringList searchPathsList;   ///< Multiple search paths
@@ -41,7 +43,7 @@ public:
     bool detailedResultsEnabled;   ///< Whether to include detailed information in search results
     int syncSearchTimeoutSecs { 60 };
     int batchTimeMs { 1000 };   ///< Batch processing time interval in milliseconds
-    TimeRangeFilter timeRangeFilter;   ///< Time range filter for search
+    QList<TimeRangeFilter> timeRangeFilters;   ///< Time range filters for search (combined with AND)
     SizeRangeFilter sizeRangeFilter;   ///< File size range filter for search
 };
 

@@ -50,6 +50,20 @@ std::optional<QString> fileNameIndexStatusFromJson(const QByteArray &jsonContent
  */
 bool fileNameIndexReadyForSearchFromJson(const QByteArray &jsonContent);
 
+/**
+ * @brief Get the file extensions belonging to a deepin-anything file type category
+ *
+ * Loads from dconfig `org.deepin.anything` keys `<type>_file_suffix`
+ * (app/archive/audio/doc/pic/video). The mapping mirrors what the filename
+ * indexer writes into the kFileType field, so realtime file-type filtering
+ * stays consistent with indexed file-type queries.
+ *
+ * @param fileType Category name (lowercase): app, archive, audio, doc, pic, video
+ * @return Set of lowercase extensions (without leading dot), empty if the
+ *         category has no suffix table or dconfig is unavailable
+ */
+QSet<QString> fileTypeExtensions(const QString &fileType);
+
 }   // namespace Global
 
 namespace SearchUtility {
@@ -60,6 +74,18 @@ namespace SearchUtility {
  * @return List of extracted keywords
  */
 QStringList extractBooleanKeywords(const SearchQuery &query);
+
+/**
+ * @brief Check whether filePath is a direct child of any of the search paths
+ *
+ * Compares the parent directory of filePath with each normalized search path.
+ * Only immediate children match; deeper descendants and unrelated paths do not.
+ *
+ * @param filePath The file or directory path to check
+ * @param searchPaths The search root paths
+ * @return true if filePath's parent is one of searchPaths
+ */
+bool isDirectChildOfSearchPath(const QString &filePath, const QStringList &searchPaths);
 
 /**
  * @brief Parse a DConfig QVariant value into a QStringList
@@ -78,6 +104,13 @@ std::optional<QStringList> parseVariantToStringList(const QVariant &value);
  * @return List of supported file types
  */
 QStringList deepinAnythingFileTypes();
+
+/**
+ * @brief Check whether a file type list explicitly requests directories
+ * @param fileTypes File type names (case-insensitive, surrounding whitespace ignored)
+ * @return true if "dir" is present
+ */
+bool containsDirectoryFileType(const QStringList &fileTypes);
 
 /**
  * @brief Get document file extensions for semantic search routing

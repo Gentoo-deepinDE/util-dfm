@@ -11,6 +11,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QJsonDocument>
@@ -492,10 +493,10 @@ bool isHiddenPathOrInHiddenDir(const QString &absolutePath)
 
             // 如果目录/文件名以.开头且不是"."或".."
             if (nameStart < i && absolutePath[nameStart] == '.') {
-                // 排除 "." 和 ".." 这两个特殊目录
-                if (!(i - nameStart == 1 || (i - nameStart == 2 && absolutePath[nameStart + 1] == '.'))) {
+                // 排除 ".." 特殊目录（"." 已由 nameStart < i 排除）；
+                // 不能用 i - nameStart == 1 判断，否则 ".z" 这类两字符隐藏文件会被误判为 ".."
+                if (!(i - nameStart == 1 && absolutePath[nameStart + 1] == '.'))
                     return true;
-                }
             }
 
             // 更新下一段的起始位置
@@ -854,6 +855,25 @@ int ocrTextIndexVersion()
     return readIndexVersion(ocrTextIndexDirectory(), "index_status.json");
 }
 
+QSet<QString> fileTypeExtensions(const QString &fileType)
+{
+    // dir is decided by QFileInfo::isDir() at traversal time, not by a suffix table;
+    // other means "no category matched" and is computed as the complement.
+    static const QStringList kSuffixTableTypes { "app", "archive", "audio", "doc", "pic", "video" };
+    static QHash<QString, QSet<QString>> cachedTypeExts;
+
+    const QString cleanType = fileType.trimmed().toLower();
+    if (!kSuffixTableTypes.contains(cleanType)) {
+        return {};
+    }
+
+    auto it = cachedTypeExts.find(cleanType);
+    if (it == cachedTypeExts.end()) {
+        it = cachedTypeExts.insert(cleanType, loadSemanticExtensionsFromDConfig(cleanType + "_file_suffix"));
+    }
+    return *it;
+}
+
 }   //  namespace Global
 
 namespace SearchUtility {
@@ -882,10 +902,49 @@ QStringList extractBooleanKeywords(const SearchQuery &query)
     return keywords;
 }
 
+bool isDirectChildOfSearchPath(const QString &filePath, const QStringList &searchPaths)
+{
+    if (filePath.isEmpty() || searchPaths.isEmpty()) {
+        return false;
+    }
+
+    const QString normalizedFilePath = QDir::cleanPath(filePath);
+    const int separatorIndex = normalizedFilePath.lastIndexOf(QLatin1Char('/'));
+    if (separatorIndex < 0) {
+        return false;
+    }
+
+    QString parentPath = normalizedFilePath.left(separatorIndex);
+    if (parentPath.isEmpty()) {
+        parentPath = QStringLiteral("/");
+    }
+
+    for (const QString &searchPath : searchPaths) {
+        if (searchPath.isEmpty()) {
+            continue;
+        }
+        if (parentPath == QDir::cleanPath(searchPath)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 QStringList deepinAnythingFileTypes()
 {
     static const QStringList kTypes { "app", "archive", "audio", "doc", "pic", "video", "dir", "other" };
     return kTypes;
+}
+
+bool containsDirectoryFileType(const QStringList &fileTypes)
+{
+    for (const QString &type : fileTypes) {
+        if (type.trimmed().compare(QLatin1String("dir"), Qt::CaseInsensitive) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 QSet<QString> semanticDocExtensions()

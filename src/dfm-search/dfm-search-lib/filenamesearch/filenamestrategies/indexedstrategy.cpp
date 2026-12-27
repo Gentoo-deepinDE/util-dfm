@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <algorithm>
 #include "indexedstrategy.h"
 
 #include <unistd.h>
@@ -260,12 +261,13 @@ void FileNameIndexedStrategy::performIndexSearch(const SearchQuery &query, const
     QStringList fileExtensions = api.fileExtensions();
     bool pinyinEnabled = api.pinyinEnabled();
     bool pinyinAcronymEnabled = api.pinyinAcronymEnabled();
+    const SearchEntryKind entryKind = api.entryKind();
 
     // 1. 确定搜索类型
     SearchType searchType = determineSearchType(query, pinyinEnabled, pinyinAcronymEnabled, fileTypes, fileExtensions);
 
     // 2. 构建查询
-    IndexQuery indexQuery = buildIndexQuery(query, searchType, caseSensitive, pinyinEnabled, pinyinAcronymEnabled, fileTypes, fileExtensions);
+    IndexQuery indexQuery = buildIndexQuery(query, searchType, caseSensitive, pinyinEnabled, pinyinAcronymEnabled, fileTypes, fileExtensions, entryKind);
 
     // 3. 执行查询并处理结果
     executeIndexQuery(indexQuery);
@@ -340,7 +342,8 @@ FileNameIndexedStrategy::IndexQuery FileNameIndexedStrategy::buildIndexQuery(
         bool pinyinEnabled,
         bool pinyinAcronymEnabled,
         const QStringList &fileTypes,
-        const QStringList &fileExtensions)
+        const QStringList &fileExtensions,
+        SearchEntryKind entryKind)
 {
     IndexQuery result;
     result.type = searchType;
@@ -349,6 +352,7 @@ FileNameIndexedStrategy::IndexQuery FileNameIndexedStrategy::buildIndexQuery(
     result.fileExtensions = fileExtensions;
     result.usePinyin = pinyinEnabled;   // 设置拼音搜索标志
     result.usePinyinAcronym = pinyinAcronymEnabled;   // 设置拼音首字母搜索标志
+    result.entryKind = entryKind;
 
     switch (searchType) {
     case SearchType::Simple:
@@ -431,7 +435,15 @@ void FileNameIndexedStrategy::executeIndexQuery(const IndexQuery &query)
     searchTimer.start();
 
     // 执行搜索
-    int32_t maxResults = m_options.maxResults() > 0 ? m_options.maxResults() : reader->numDocs();
+    const bool needsTimePostFilter = TimeRangeUtils::hasAccessTimePostFilter(m_options.timeRangeFilters());
+    const bool needsScopePostFilter = m_options.searchScope() == SearchScope::CurrentFolder;
+    const QStringList scopeSearchPaths = needsScopePostFilter ? m_options.searchPaths() : QStringList();
+    const int32_t resultLimit = m_options.maxResults() > 0 ? m_options.maxResults() : 0;
+    int32_t maxResults = resultLimit > 0 ? resultLimit : reader->numDocs();
+    if (needsTimePostFilter || needsScopePostFilter) {
+        // Filtering must happen before the maxResults cut, so collect all candidates.
+        maxResults = reader->numDocs();
+    }
 
     // 使用自定义 CancellableCollector 实现可中断搜索
     Collection<ScoreDocPtr> scoreDocs;
@@ -457,12 +469,23 @@ void FileNameIndexedStrategy::executeIndexQuery(const IndexQuery &query)
     QElapsedTimer resultTimer;
     resultTimer.start();
     auto docsSize = scoreDocs.size();
-    m_results.reserve(docsSize);
+    m_results.reserve(resultLimit > 0 ? std::min<int32_t>(docsSize, resultLimit) : docsSize);
+
+    auto parseTimestampField = [](const Lucene::DocumentPtr &d, const wchar_t *field) {
+        const QString value = QString::fromStdWString(d->get(field));
+        bool ok = false;
+        const qint64 timestamp = value.toLongLong(&ok);
+        return (ok && timestamp > 0) ? timestamp : 0;
+    };
 
     // 实时处理搜索结果
+    int resultCount = 0;
     for (int i = 0; i < docsSize; i++) {
         if (m_cancelledRef && m_cancelledRef->load()) {
             qInfo() << "Filename search cancelled";
+            break;
+        }
+        if (resultLimit > 0 && resultCount >= resultLimit) {
             break;
         }
 
@@ -473,6 +496,20 @@ void FileNameIndexedStrategy::executeIndexQuery(const IndexQuery &query)
 
             // Path filtering, excluded paths, hidden file — handled at query layer
 
+            if (needsScopePostFilter
+                && !SearchUtility::isDirectChildOfSearchPath(path, scopeSearchPaths)) {
+                continue;
+            }
+
+            if (needsTimePostFilter) {
+                const qint64 birthTimeSecs = parseTimestampField(doc, LuceneFieldNames::FileName::kBirthTime);
+                const qint64 modifyTimeSecs = parseTimestampField(doc, LuceneFieldNames::FileName::kModifyTime);
+                if (!TimeRangeUtils::matchesPostTimeRangeFilters(
+                            m_options.timeRangeFilters(), birthTimeSecs, modifyTimeSecs, path)) {
+                    continue;
+                }
+            }
+
             // 处理搜索结果
             if (Q_UNLIKELY(m_options.detailedResultsEnabled())) {
                 m_results.append(processDetailedSearchResult(path, doc));
@@ -480,6 +517,8 @@ void FileNameIndexedStrategy::executeIndexQuery(const IndexQuery &query)
                 SearchResult result(path);
                 m_results.append(std::move(result));
             }
+
+            ++resultCount;
 
             // 实时发送结果
             if (Q_UNLIKELY(m_options.resultFoundEnabled()))
@@ -672,6 +711,35 @@ Lucene::QueryPtr FileNameIndexedStrategy::buildLuceneQuery(const IndexQuery &que
         break;
     }
 
+    // Entry kind + extension-filter directory policy:
+    // - DirectoriesOnly requires kFileType=dir.
+    // - FilesOnly always excludes directories.
+    // - An extension filter excludes directories by default unless the caller
+    //   explicitly requested the "dir" file type (or DirectoriesOnly).
+    const bool hasFileExtFilter = query.combineWithFileExt && !query.fileExtensions.isEmpty();
+    const bool directoryRequestedByType = SearchUtility::containsDirectoryFileType(query.fileTypes);
+    const bool excludeDirectories = query.entryKind == SearchEntryKind::FilesOnly
+            || (query.entryKind == SearchEntryKind::Any && hasFileExtFilter && !directoryRequestedByType);
+
+    auto buildDirectoryTypeQuery = []() -> QueryPtr {
+        return newLucene<TermQuery>(
+                newLucene<Term>(LuceneFieldNames::FileName::kFileType,
+                                StringUtils::toUnicode("dir")));
+    };
+
+    if (query.entryKind == SearchEntryKind::DirectoriesOnly) {
+        finalQuery->add(buildDirectoryTypeQuery(), BooleanClause::MUST);
+        hasValidQuery = true;
+    }
+
+    if (excludeDirectories) {
+        if (!hasValidQuery) {
+            finalQuery->add(newLucene<MatchAllDocsQuery>(), BooleanClause::MUST);
+            hasValidQuery = true;
+        }
+        finalQuery->add(buildDirectoryTypeQuery(), BooleanClause::MUST_NOT);
+    }
+
     // hiddenOnly 本身就是有效主查询条件，不依赖其他 keyword/type/ext。
     // 让 "下载的隐藏文件" 这类无关键字的语义搜索能直接走 kIsHidden 倒排索引，
     // 同时让后续 pathPrefixQuery / excludedPaths / hidden filter 能正确叠加。
@@ -685,16 +753,22 @@ Lucene::QueryPtr FileNameIndexedStrategy::buildLuceneQuery(const IndexQuery &que
         hasValidQuery = true;
     }
 
-    // Add time range filter query
+    // Add time range filter queries (combined with AND).
+    // AccessTime/Both are evaluated against live stat access time in the post-filter stage.
     if (m_options.hasTimeRangeFilter()) {
-        TimeRangeFilter filter = m_options.timeRangeFilter();
-        QueryPtr timeQuery = TimeRangeUtils::buildTimeRangeFilterQuery(
-                filter,
+        const QList<TimeRangeFilter> filters = m_options.timeRangeFilters();
+        QueryPtr timeQuery = TimeRangeUtils::buildTimeRangeFiltersQuery(
+                filters,
                 LuceneFieldNames::FileName::kBirthTime,
                 LuceneFieldNames::FileName::kModifyTime);
 
         if (timeQuery) {
             finalQuery->add(timeQuery, BooleanClause::MUST);
+            hasValidQuery = true;
+        } else if (!hasValidQuery && TimeRangeUtils::hasAccessTimePostFilter(filters)) {
+            // Only access-time-dependent conditions: keep the search in indexed mode
+            // by taking all index docs as candidates, then post-filter by stat.
+            finalQuery->add(newLucene<MatchAllDocsQuery>(), BooleanClause::MUST);
             hasValidQuery = true;
         }
     }

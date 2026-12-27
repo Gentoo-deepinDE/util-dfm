@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <algorithm>
 #include "indexedstrategy.h"
 
 #include <QDir>
@@ -22,6 +23,7 @@
 #include "utils/contenthighlighter.h"
 #include "utils/lucenequeryutils.h"
 #include "utils/lucene_cancellation_compat.h"
+#include "utils/searchutility.h"
 #include "utils/timerangeutils.h"
 
 using namespace Lucene;
@@ -175,11 +177,11 @@ Lucene::QueryPtr ContentIndexedStrategy::buildLuceneQuery(const SearchQuery &que
             mainQuery = finalQuery;
         }
 
-        // Add time range filter query
+        // Add index-expressible time range filter queries (combined with AND).
+        // AccessTime/Both are evaluated against live stat access time in the post-filter stage.
         if (m_options.hasTimeRangeFilter()) {
-            TimeRangeFilter filter = m_options.timeRangeFilter();
-            QueryPtr timeQuery = TimeRangeUtils::buildTimeRangeFilterQuery(
-                    filter,
+            QueryPtr timeQuery = TimeRangeUtils::buildTimeRangeFiltersQuery(
+                    m_options.timeRangeFilters(),
                     LuceneFieldNames::Content::kBirthTime,
                     LuceneFieldNames::Content::kModifyTime);
 
@@ -346,6 +348,10 @@ void ContentIndexedStrategy::processSearchResults(const Lucene::IndexSearcherPtr
     int previewLen = optAPI.maxPreviewLength() > 0 ? optAPI.maxPreviewLength() : 50;
     bool enableRetrieval = optAPI.isFullTextRetrievalEnabled();
     bool detailedResults = m_options.detailedResultsEnabled();
+    const bool needsTimePostFilter = TimeRangeUtils::hasAccessTimePostFilter(m_options.timeRangeFilters());
+    const bool needsScopePostFilter = m_options.searchScope() == SearchScope::CurrentFolder;
+    const QStringList scopeSearchPaths = needsScopePostFilter ? m_options.searchPaths() : QStringList();
+    const int32_t resultLimit = m_options.maxResults() > 0 ? m_options.maxResults() : 0;
 
     // Build field selector to avoid loading the large 'contents' field when not needed.
     // The contents field stores full document text and loading it for every result
@@ -355,21 +361,35 @@ void ContentIndexedStrategy::processSearchResults(const Lucene::IndexSearcherPtr
         fieldsToLoad.add(LuceneFieldNames::Content::kContents);
     }
     fieldsToLoad.add(LuceneFieldNames::Content::kPath);
+    if (detailedResults || needsTimePostFilter) {
+        fieldsToLoad.add(LuceneFieldNames::Content::kModifyTime);
+        fieldsToLoad.add(LuceneFieldNames::Content::kBirthTime);
+    }
     if (Q_UNLIKELY(detailedResults)) {
         fieldsToLoad.add(LuceneFieldNames::Content::kFilename);
         fieldsToLoad.add(LuceneFieldNames::Content::kIsHidden);
-        fieldsToLoad.add(LuceneFieldNames::Content::kModifyTime);
-        fieldsToLoad.add(LuceneFieldNames::Content::kBirthTime);
         fieldsToLoad.add(LuceneFieldNames::Content::kFileSize);
     }
     Lucene::FieldSelectorPtr fieldSelector = newLucene<Lucene::MapFieldSelector>(fieldsToLoad);
 
     // Pre-allocate to avoid reallocation during append
-    m_results.reserve(m_results.size() + static_cast<int>(docsSize));
+    const int32_t reserveCount = resultLimit > 0 ? std::min<int32_t>(docsSize, resultLimit) : docsSize;
+    m_results.reserve(m_results.size() + reserveCount);
 
+    auto parseTimestampField = [](const Lucene::DocumentPtr &doc, const wchar_t *field) {
+        const QString value = QString::fromStdWString(doc->get(field));
+        bool ok = false;
+        const qint64 timestamp = value.toLongLong(&ok);
+        return (ok && timestamp > 0) ? timestamp : 0;
+    };
+
+    int32_t resultCount = 0;
     for (int32_t i = 0; i < docsSize; ++i) {
         if (m_cancelledRef && m_cancelledRef->load()) {
             qInfo() << "Content search cancelled";
+            break;
+        }
+        if (resultLimit > 0 && resultCount >= resultLimit) {
             break;
         }
 
@@ -402,7 +422,22 @@ void ContentIndexedStrategy::processSearchResults(const Lucene::IndexSearcherPtr
                 continue;
             }
 
-            SearchResult result(QString::fromStdWString(pathField));
+            const QString filePath = QString::fromStdWString(pathField);
+            if (needsScopePostFilter
+                && !SearchUtility::isDirectChildOfSearchPath(filePath, scopeSearchPaths)) {
+                continue;
+            }
+
+            if (needsTimePostFilter) {
+                const qint64 birthTimeSecs = parseTimestampField(doc, LuceneFieldNames::Content::kBirthTime);
+                const qint64 modifyTimeSecs = parseTimestampField(doc, LuceneFieldNames::Content::kModifyTime);
+                if (!TimeRangeUtils::matchesPostTimeRangeFilters(
+                            m_options.timeRangeFilters(), birthTimeSecs, modifyTimeSecs, filePath)) {
+                    continue;
+                }
+            }
+
+            SearchResult result(filePath);
             ContentResultAPI resultApi(result);
             result.setCustomAttribute("plainContentMatch", QString());
             result.setCustomAttribute("snippetOffset", -1);
@@ -476,6 +511,7 @@ void ContentIndexedStrategy::processSearchResults(const Lucene::IndexSearcherPtr
 
             // 添加到结果集合
             m_results.append(std::move(result));
+            ++resultCount;
 
             // 实时发送结果
             if (Q_UNLIKELY(m_options.resultFoundEnabled()))
@@ -547,6 +583,11 @@ void ContentIndexedStrategy::performContentSearch(const SearchQuery &query)
         searchTimer.start();
 
         int32_t maxResults = m_options.maxResults() > 0 ? m_options.maxResults() : reader->numDocs();
+        if (TimeRangeUtils::hasAccessTimePostFilter(m_options.timeRangeFilters())
+            || m_options.searchScope() == SearchScope::CurrentFolder) {
+            // Filtering must happen before the maxResults cut, so collect all candidates.
+            maxResults = reader->numDocs();
+        }
 
         // 使用自定义 CancellableCollector 实现可中断搜索
         Collection<ScoreDocPtr> scoreDocs;

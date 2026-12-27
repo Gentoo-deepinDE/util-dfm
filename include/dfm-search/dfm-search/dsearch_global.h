@@ -231,12 +231,29 @@ enum SearchMethod {
 };
 Q_ENUM_NS(SearchMethod)
 
+// Enumeration for the scope of searching
+enum class SearchScope {
+    Recursive,   // Search the search path and all of its subdirectories (default)
+    CurrentFolder   // Search only direct children of each search path
+};
+Q_ENUM_NS(SearchScope)
+
+// Enumeration for filtering result entries by filesystem kind
+enum class SearchEntryKind {
+    Any,   // Files and directories (default)
+    FilesOnly,   // Exclude directories
+    DirectoriesOnly   // Directories only
+};
+Q_ENUM_NS(SearchEntryKind)
+
 // Enumeration for time field type
 enum class TimeField {
-    Unspecified,   // No specific time field (search both BirthTime and ModifyTime)
-    BirthTime,     // File creation time
-    ModifyTime,    // File modification time
-    Both           // Search both BirthTime and ModifyTime (union of results)
+    Unspecified,    // No specific time field (direct filter falls back to ModifyTime; semantic default uses BirthOrModify)
+    BirthTime,      // File creation time
+    ModifyTime,     // File modification time
+    Both,           // Search BirthTime, ModifyTime, and AccessTime (union of results)
+    AccessTime,     // File last access time (stat st_atim)
+    BirthOrModify   // Search BirthTime or ModifyTime (legacy two-field union)
 };
 Q_ENUM_NS(TimeField)
 

@@ -32,8 +32,11 @@ private Q_SLOTS:
     void testPinyinAcronym();
     void testAnythingStatus();
     void testFileNameIndexStatusMapping();
+    void testHiddenPathDetection();
     void testFileNameBlacklistMatcher();
     void testNGramSearchQuery();
+    void testDirectChildOfSearchPath();
+    void testContainsDirectoryFileType();
 
 private:
     void doTestPinyin(const QString &caseName, const QString &input, bool expected);
@@ -356,6 +359,17 @@ void tst_SearchUtils::doFileNameBlacklistMatchTest(const QString &caseName,
     QCOMPARE(actual, expected);
 }
 
+void tst_SearchUtils::testHiddenPathDetection()
+{
+    QVERIFY(Global::isHiddenPathOrInHiddenDir("/home/user/.z"));
+    QVERIFY(Global::isHiddenPathOrInHiddenDir("/home/user/.a"));
+    QVERIFY(Global::isHiddenPathOrInHiddenDir("/home/user/.zshrc"));
+    QVERIFY(Global::isHiddenPathOrInHiddenDir("/home/user/.config/file.txt"));
+    QVERIFY(!Global::isHiddenPathOrInHiddenDir("/home/user/file.txt"));
+    QVERIFY(!Global::isHiddenPathOrInHiddenDir("/home/user/.."));
+    QVERIFY(!Global::isHiddenPathOrInHiddenDir("/home/user/."));
+}
+
 void tst_SearchUtils::testFileNameBlacklistMatcher()
 {
     doFileNameBlacklistMatchTest("绝对路径-自身命中",
@@ -457,6 +471,30 @@ void tst_SearchUtils::testNGramSearchQuery()
     QCOMPARE(oddPhraseQuery->getPositions()[0], 1);
     QCOMPARE(oddPhraseQuery->getPositions()[1], 5);
     QCOMPARE(oddPhraseQuery->getPositions()[2], 7);
+}
+
+void tst_SearchUtils::testDirectChildOfSearchPath()
+{
+    QVERIFY(SearchUtility::isDirectChildOfSearchPath("/home/user/file.txt", { "/home/user" }));
+    QVERIFY(SearchUtility::isDirectChildOfSearchPath("/home/user/subdir", { "/home/user" }));
+    QVERIFY(SearchUtility::isDirectChildOfSearchPath("/home/user/file.txt", { "/tmp", "/home/user/" }));
+    QVERIFY(SearchUtility::isDirectChildOfSearchPath("/file.txt", { "/" }));
+
+    QVERIFY(!SearchUtility::isDirectChildOfSearchPath("/home/user/sub/file.txt", { "/home/user" }));
+    QVERIFY(!SearchUtility::isDirectChildOfSearchPath("/home/user2/file.txt", { "/home/user" }));
+    QVERIFY(!SearchUtility::isDirectChildOfSearchPath("/home/user/file.txt", { "/home/user/file.txt" }));
+    QVERIFY(!SearchUtility::isDirectChildOfSearchPath("", { "/home/user" }));
+    QVERIFY(!SearchUtility::isDirectChildOfSearchPath("/home/user/file.txt", {}));
+    QVERIFY(!SearchUtility::isDirectChildOfSearchPath("relative/file.txt", { "/home/user" }));
+}
+
+void tst_SearchUtils::testContainsDirectoryFileType()
+{
+    QVERIFY(!SearchUtility::containsDirectoryFileType({}));
+    QVERIFY(!SearchUtility::containsDirectoryFileType({ "doc", "pic", "other" }));
+    QVERIFY(SearchUtility::containsDirectoryFileType({ "dir" }));
+    QVERIFY(SearchUtility::containsDirectoryFileType({ " DIR " }));
+    QVERIFY(SearchUtility::containsDirectoryFileType({ "doc", "Dir" }));
 }
 
 QObject *create_tst_SearchUtils()

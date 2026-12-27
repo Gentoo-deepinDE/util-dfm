@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <QDateTime>
+#include <QDir>
 #include <QFileInfo>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTemporaryDir>
 #include <stubext.h>
 
 #include <dfm-search/searchfactory.h>
@@ -89,7 +91,10 @@ private Q_SLOTS:
     void search_noFilter_returnsAllItems();
     void search_keywordFilter_matchesOnlyFilenameWithKeyword();
     void search_extensionFilter_matchesOnlyGivenExtensions();
+    void search_extensionFilter_excludesDirectoryEntries();
+    void search_entryKindFilter_restrictsFilesAndDirectories();
     void search_timeRangeFilter_keepsOnlyItemsInRange();
+    void search_multipleTimeFilters_requireAll();
     void search_combinedFilter_matchesIntersection();
     void search_dbusFailure_doesNotCrashReturnsEmpty();
     void search_detailedResults_containsExtendedAttributes();
@@ -199,6 +204,90 @@ void tst_RecentSearchEngine::search_extensionFilter_matchesOnlyGivenExtensions()
     QVERIFY(paths.contains("/tmp/test/notes.txt"));
 }
 
+void tst_RecentSearchEngine::search_extensionFilter_excludesDirectoryEntries()
+{
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+
+    const QString folderPath = tempDir.path() + "/folder.pdf";
+    const QString filePath = tempDir.path() + "/report.pdf";
+    QVERIFY(QDir().mkpath(folderPath));
+
+    const qint64 now = QDateTime::currentDateTime().toSecsSinceEpoch();
+    const QList<RecentItem> items = {
+        { folderPath, "file://" + folderPath, now },
+        { filePath, "file://" + filePath, now },
+    };
+
+    SearchOptions opts;
+    FileNameOptionsAPI api(opts);
+    api.setFileExtensions({ "pdf" });
+    TestableRecentStrategy strategy(opts);
+
+    stub_ext::StubExt stub;
+    stub.set_lamda(strategy.fetchAddr(), [items]() -> QList<RecentItem> {
+        return items;
+    });
+
+    QSignalSpy finishedSpy(&strategy, &BaseSearchStrategy::searchFinished);
+    strategy.search(SearchFactory::createQuery(""));
+
+    QCOMPARE(finishedSpy.count(), 1);
+    const SearchResultList results = finishedSpy.takeFirst().at(0).value<SearchResultList>();
+    const QStringList paths = resultPaths(results);
+    QCOMPARE(paths, QStringList { filePath });
+}
+
+void tst_RecentSearchEngine::search_entryKindFilter_restrictsFilesAndDirectories()
+{
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+
+    const QString folderPath = tempDir.path() + "/shared-folder";
+    const QString filePath = tempDir.path() + "/shared-file.txt";
+    QVERIFY(QDir().mkpath(folderPath));
+
+    const qint64 now = QDateTime::currentDateTime().toSecsSinceEpoch();
+    const QList<RecentItem> items = {
+        { folderPath, "file://" + folderPath, now },
+        { filePath, "file://" + filePath, now },
+    };
+
+    stub_ext::StubExt stub;
+
+    {
+        SearchOptions opts;
+        FileNameOptionsAPI api(opts);
+        api.setEntryKind(SearchEntryKind::FilesOnly);
+        TestableRecentStrategy strategy(opts);
+        stub.set_lamda(strategy.fetchAddr(), [items]() -> QList<RecentItem> {
+            return items;
+        });
+
+        QSignalSpy finishedSpy(&strategy, &BaseSearchStrategy::searchFinished);
+        strategy.search(SearchFactory::createQuery(""));
+        QCOMPARE(finishedSpy.count(), 1);
+        const SearchResultList results = finishedSpy.takeFirst().at(0).value<SearchResultList>();
+        QCOMPARE(resultPaths(results), QStringList { filePath });
+    }
+
+    {
+        SearchOptions opts;
+        FileNameOptionsAPI api(opts);
+        api.setEntryKind(SearchEntryKind::DirectoriesOnly);
+        TestableRecentStrategy strategy(opts);
+        stub.set_lamda(strategy.fetchAddr(), [items]() -> QList<RecentItem> {
+            return items;
+        });
+
+        QSignalSpy finishedSpy(&strategy, &BaseSearchStrategy::searchFinished);
+        strategy.search(SearchFactory::createQuery(""));
+        QCOMPARE(finishedSpy.count(), 1);
+        const SearchResultList results = finishedSpy.takeFirst().at(0).value<SearchResultList>();
+        QCOMPARE(resultPaths(results), QStringList { folderPath });
+    }
+}
+
 void tst_RecentSearchEngine::search_timeRangeFilter_keepsOnlyItemsInRange()
 {
     SearchOptions opts;
@@ -223,6 +312,42 @@ void tst_RecentSearchEngine::search_timeRangeFilter_keepsOnlyItemsInRange()
     // 找出昨天的条目：meeting-notes.txt, project-plan.docx, notes.txt
     QCOMPARE(results.size(), 3);
     QStringList paths = resultPaths(results);
+    QVERIFY(paths.contains("/tmp/test/meeting-notes.txt"));
+    QVERIFY(paths.contains("/tmp/test/project-plan.docx"));
+    QVERIFY(paths.contains("/tmp/test/notes.txt"));
+}
+
+void tst_RecentSearchEngine::search_multipleTimeFilters_requireAll()
+{
+    const QDateTime now = QDateTime::currentDateTime();
+
+    SearchOptions opts;
+    TimeRangeFilter firstFilter;
+    firstFilter.setTimeField(TimeField::ModifyTime)
+            .setRange(now.addDays(-10), now.addSecs(-2 * 3600));
+    TimeRangeFilter secondFilter;
+    secondFilter.setTimeField(TimeField::ModifyTime)
+            .setRange(now.addDays(-5), now);
+    opts.setTimeRangeFilters({ firstFilter, secondFilter });
+
+    TestableRecentStrategy strategy(opts);
+    const auto testItems = createTestItems();
+
+    stub_ext::StubExt stub;
+    stub.set_lamda(strategy.fetchAddr(), [testItems]() -> QList<RecentItem> {
+        return testItems;
+    });
+
+    QSignalSpy finishedSpy(&strategy, &BaseSearchStrategy::searchFinished);
+    SearchQuery query = SearchFactory::createQuery("");
+    strategy.search(query);
+
+    QCOMPARE(finishedSpy.count(), 1);
+    SearchResultList results = finishedSpy.takeFirst().at(0).value<SearchResultList>();
+
+    // 两个区间交集为 [now-5d, now-2h]，仅昨天的 3 个条目满足
+    QCOMPARE(results.size(), 3);
+    const QStringList paths = resultPaths(results);
     QVERIFY(paths.contains("/tmp/test/meeting-notes.txt"));
     QVERIFY(paths.contains("/tmp/test/project-plan.docx"));
     QVERIFY(paths.contains("/tmp/test/notes.txt"));

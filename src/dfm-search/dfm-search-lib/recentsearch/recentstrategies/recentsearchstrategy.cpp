@@ -99,7 +99,8 @@ QList<RecentItem> RecentSearchStrategy::filterByKeyword(const QList<RecentItem> 
 }
 
 QList<RecentItem> RecentSearchStrategy::filterByExtensions(const QList<RecentItem> &items,
-                                                           const QStringList &extensions) const
+                                                           const QStringList &extensions,
+                                                           bool allowDirectories) const
 {
     if (extensions.isEmpty()) {
         return items;
@@ -107,8 +108,30 @@ QList<RecentItem> RecentSearchStrategy::filterByExtensions(const QList<RecentIte
 
     QList<RecentItem> out;
     for (const RecentItem &item : items) {
-        const QString suffix = QFileInfo(item.path).suffix().toLower();
+        const QFileInfo info(item.path);
+        if (info.isDir() && !allowDirectories) {
+            continue;
+        }
+        const QString suffix = info.suffix().toLower();
         if (extensions.contains(suffix)) {
+            out.append(item);
+        }
+    }
+    return out;
+}
+
+QList<RecentItem> RecentSearchStrategy::filterByEntryKind(const QList<RecentItem> &items,
+                                                          SearchEntryKind kind) const
+{
+    if (kind == SearchEntryKind::Any) {
+        return items;
+    }
+
+    QList<RecentItem> out;
+    for (const RecentItem &item : items) {
+        const bool isDir = QFileInfo(item.path).isDir();
+        const bool keep = (kind == SearchEntryKind::FilesOnly) ? !isDir : isDir;
+        if (keep) {
             out.append(item);
         }
     }
@@ -117,19 +140,28 @@ QList<RecentItem> RecentSearchStrategy::filterByExtensions(const QList<RecentIte
 
 QList<RecentItem> RecentSearchStrategy::filterByTimeRange(const QList<RecentItem> &items) const
 {
-    const TimeRangeFilter filter = m_options.timeRangeFilter();
-    auto [start, end] = filter.resolveTimeRange();
+    const QList<TimeRangeFilter> filters = m_options.timeRangeFilters();
 
+    // RecentItem 只有最近访问时间（modified），没有创建时间；
+    // 因此所有时间条件统一基于该时间戳，filter.timeField() 在此被忽略。
     QList<RecentItem> out;
     for (const RecentItem &item : items) {
         const QDateTime fileTime = QDateTime::fromSecsSinceEpoch(item.modified);
 
+        // 多个时间条件取 AND
         bool match = true;
-        if (start.isValid()) {
-            match = filter.includeLower() ? (fileTime >= start) : (fileTime > start);
-        }
-        if (match && end.isValid()) {
-            match = filter.includeUpper() ? (fileTime <= end) : (fileTime < end);
+        for (const TimeRangeFilter &filter : filters) {
+            auto [start, end] = filter.resolveTimeRange();
+
+            if (start.isValid()) {
+                match = filter.includeLower() ? (fileTime >= start) : (fileTime > start);
+            }
+            if (match && end.isValid()) {
+                match = filter.includeUpper() ? (fileTime <= end) : (fileTime < end);
+            }
+            if (!match) {
+                break;
+            }
         }
         if (match) {
             out.append(item);
@@ -220,10 +252,12 @@ void RecentSearchStrategy::search(const SearchQuery &query)
     }
     items = filterByKeyword(items, keyword);
 
-    // Step 4: 扩展名过滤
+    // Step 4: 扩展名 + 条目类型过滤
     FileNameOptionsAPI optApi(const_cast<SearchOptions &>(m_options));
     const QStringList exts = optApi.fileExtensions();
-    items = filterByExtensions(items, exts);
+    const SearchEntryKind entryKind = optApi.entryKind();
+    items = filterByExtensions(items, exts, entryKind == SearchEntryKind::DirectoriesOnly);
+    items = filterByEntryKind(items, entryKind);
 
     // Step 5: 时间范围过滤（基于 modified 时间戳）
     if (m_options.hasTimeRangeFilter()) {

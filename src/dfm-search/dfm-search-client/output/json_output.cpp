@@ -34,6 +34,16 @@ int snippetOffset(const SearchResult &result)
             : -1;
 }
 
+QJsonObject timeRangeFilterToJson(const DFMSEARCH::TimeRangeFilter &timeFilter)
+{
+    QJsonObject timeFilterInfo;
+    timeFilterInfo["field"] = timeFieldOutputName(timeFilter.timeField());
+    auto [start, end] = timeFilter.resolveTimeRange();
+    timeFilterInfo["startTime"] = start.toString(Qt::ISODate);
+    timeFilterInfo["endTime"] = end.toString(Qt::ISODate);
+    return timeFilterInfo;
+}
+
 }   // namespace
 
 void JsonOutput::setSearchContext(const QString &keyword, const QString &searchPath,
@@ -101,14 +111,7 @@ QJsonObject JsonOutput::intentToJson(const DFMSEARCH::ParsedIntent &intent)
         time["kind"] = kindStr;
 
         if (intent.timeConstraint().timeField() != DFMSEARCH::TimeField::Unspecified) {
-            QString fieldStr;
-            switch (intent.timeConstraint().timeField()) {
-            case DFMSEARCH::TimeField::ModifyTime: fieldStr = "modifyTime"; break;
-            case DFMSEARCH::TimeField::BirthTime: fieldStr = "birthTime"; break;
-            case DFMSEARCH::TimeField::Both: fieldStr = "both"; break;
-            default: fieldStr = "unspecified"; break;
-            }
-            time["timeField"] = fieldStr;
+            time["timeField"] = timeFieldOutputName(intent.timeConstraint().timeField());
         }
 
         obj["timeConstraint"] = time;
@@ -399,14 +402,17 @@ void JsonOutput::outputStreamingStart()
     searchInfo["includeHidden"] = m_options.includeHidden();
 
     // 添加时间范围过滤信息
-    if (m_options.hasTimeRangeFilter()) {
-        DFMSEARCH::TimeRangeFilter timeFilter = m_options.timeRangeFilter();
-        QJsonObject timeFilterInfo;
-        timeFilterInfo["field"] = (timeFilter.timeField() == DFMSEARCH::TimeField::BirthTime) ? "birth" : "modify";
-        auto [start, end] = timeFilter.resolveTimeRange();
-        timeFilterInfo["startTime"] = start.toString(Qt::ISODate);
-        timeFilterInfo["endTime"] = end.toString(Qt::ISODate);
-        searchInfo["timeRangeFilter"] = timeFilterInfo;
+    {
+        const QList<DFMSEARCH::TimeRangeFilter> timeFilters = m_options.timeRangeFilters();
+        if (timeFilters.size() == 1) {
+            searchInfo["timeRangeFilter"] = timeRangeFilterToJson(timeFilters.first());
+        } else if (timeFilters.size() > 1) {
+            QJsonArray timeFilterInfos;
+            for (const DFMSEARCH::TimeRangeFilter &timeFilter : timeFilters) {
+                timeFilterInfos.append(timeRangeFilterToJson(timeFilter));
+            }
+            searchInfo["timeRangeFilters"] = timeFilterInfos;
+        }
     }
 
     // 添加文件大小范围过滤信息
@@ -515,14 +521,17 @@ void JsonOutput::outputCompleteResult(const QList<SearchResult> &results)
     searchInfo["includeHidden"] = m_options.includeHidden();
 
     // 添加时间范围过滤信息
-    if (m_options.hasTimeRangeFilter()) {
-        DFMSEARCH::TimeRangeFilter timeFilter = m_options.timeRangeFilter();
-        QJsonObject timeFilterInfo;
-        timeFilterInfo["field"] = (timeFilter.timeField() == DFMSEARCH::TimeField::BirthTime) ? "birth" : "modify";
-        auto [start, end] = timeFilter.resolveTimeRange();
-        timeFilterInfo["startTime"] = start.toString(Qt::ISODate);
-        timeFilterInfo["endTime"] = end.toString(Qt::ISODate);
-        searchInfo["timeRangeFilter"] = timeFilterInfo;
+    {
+        const QList<DFMSEARCH::TimeRangeFilter> timeFilters = m_options.timeRangeFilters();
+        if (timeFilters.size() == 1) {
+            searchInfo["timeRangeFilter"] = timeRangeFilterToJson(timeFilters.first());
+        } else if (timeFilters.size() > 1) {
+            QJsonArray timeFilterInfos;
+            for (const DFMSEARCH::TimeRangeFilter &timeFilter : timeFilters) {
+                timeFilterInfos.append(timeRangeFilterToJson(timeFilter));
+            }
+            searchInfo["timeRangeFilters"] = timeFilterInfos;
+        }
     }
 
     // 添加文件大小范围过滤信息

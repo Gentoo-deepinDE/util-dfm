@@ -7,6 +7,7 @@
 #include <QTime>
 
 #include <dfm-search/timerangefilter.h>
+#include <dfm-search/searchoptions.h>
 
 using namespace DFMSEARCH;
 
@@ -34,6 +35,7 @@ private Q_SLOTS:
     void is_valid_test();
     void resolve_time_range_test();
     void fluent_interface_test();
+    void search_options_multiple_time_filters_test();
 };
 
 void tst_TimeRangeFilter::initTestCase()
@@ -61,6 +63,15 @@ void tst_TimeRangeFilter::set_time_field_test()
 
     filter.setTimeField(TimeField::ModifyTime);
     QCOMPARE(filter.timeField(), TimeField::ModifyTime);
+
+    filter.setTimeField(TimeField::AccessTime);
+    QCOMPARE(filter.timeField(), TimeField::AccessTime);
+
+    filter.setTimeField(TimeField::BirthOrModify);
+    QCOMPARE(filter.timeField(), TimeField::BirthOrModify);
+
+    filter.setTimeField(TimeField::Both);
+    QCOMPARE(filter.timeField(), TimeField::Both);
 }
 
 void tst_TimeRangeFilter::set_last_test()
@@ -318,6 +329,56 @@ void tst_TimeRangeFilter::fluent_interface_test()
     // Test clear returns reference
     filter.clear();
     QVERIFY(!filter.isValid());
+}
+
+void tst_TimeRangeFilter::search_options_multiple_time_filters_test()
+{
+    SearchOptions options;
+    QVERIFY(!options.hasTimeRangeFilter());
+    QVERIFY(!options.hasTimeRangeFilters());
+    QVERIFY(options.timeRangeFilters().isEmpty());
+    QVERIFY(!options.timeRangeFilter().isValid());
+
+    TimeRangeFilter birthFilter;
+    birthFilter.setTimeField(TimeField::BirthTime).setToday();
+    TimeRangeFilter modifyFilter;
+    modifyFilter.setTimeField(TimeField::ModifyTime).setYesterday();
+
+    options.setTimeRangeFilter(birthFilter);
+    QVERIFY(options.hasTimeRangeFilter());
+    QCOMPARE(options.timeRangeFilters().size(), 1);
+    QCOMPARE(options.timeRangeFilter().timeField(), TimeField::BirthTime);
+
+    options.addTimeRangeFilter(modifyFilter);
+    QCOMPARE(options.timeRangeFilters().size(), 2);
+    QCOMPARE(options.timeRangeFilters().at(0).timeField(), TimeField::BirthTime);
+    QCOMPARE(options.timeRangeFilters().at(1).timeField(), TimeField::ModifyTime);
+    // Backward-compatible accessor returns the first configured filter
+    QCOMPARE(options.timeRangeFilter().timeField(), TimeField::BirthTime);
+
+    // Invalid filters are ignored
+    options.addTimeRangeFilter(TimeRangeFilter());
+    QCOMPARE(options.timeRangeFilters().size(), 2);
+
+    // setTimeRangeFilter replaces all existing filters
+    options.setTimeRangeFilter(modifyFilter);
+    QCOMPARE(options.timeRangeFilters().size(), 1);
+    QCOMPARE(options.timeRangeFilter().timeField(), TimeField::ModifyTime);
+
+    // setTimeRangeFilters preserves order and drops invalid entries
+    options.setTimeRangeFilters({ TimeRangeFilter(), birthFilter, modifyFilter });
+    QCOMPARE(options.timeRangeFilters().size(), 2);
+    QCOMPARE(options.timeRangeFilters().at(0).timeField(), TimeField::BirthTime);
+    QCOMPARE(options.timeRangeFilters().at(1).timeField(), TimeField::ModifyTime);
+
+    // Copying SearchOptions preserves all filters
+    SearchOptions copy(options);
+    QCOMPARE(copy.timeRangeFilters().size(), 2);
+
+    options.clearTimeRangeFilters();
+    QVERIFY(!options.hasTimeRangeFilter());
+    QVERIFY(!options.hasTimeRangeFilters());
+    QVERIFY(options.timeRangeFilters().isEmpty());
 }
 
 QObject *create_tst_TimeRangeFilter()

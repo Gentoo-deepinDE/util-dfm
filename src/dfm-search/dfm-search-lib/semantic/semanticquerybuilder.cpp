@@ -25,8 +25,11 @@ SemanticSearchPlan SemanticQueryBuilder::build(const ParsedIntent &intent)
     plan.hiddenOnly = intent.hiddenOnly();
     plan.recentOnly = intent.recentOnly();
 
-    // When hiddenOnly is true, force filename-only search (no content/OCR)
-    const SearchTarget effectiveTarget = intent.hiddenOnly()
+    // When hiddenOnly is true, or the user asked for folders (文件夹/目录),
+    // force filename-only search (no content/OCR).
+    const SearchEntryKind entryKind = intent.entryKind();
+    const bool directoryTarget = entryKind == SearchEntryKind::DirectoriesOnly;
+    const SearchTarget effectiveTarget = (intent.hiddenOnly() || directoryTarget)
             ? SearchTarget::FileNameOnly
             : intent.searchTarget();
 
@@ -39,6 +42,7 @@ SemanticSearchPlan SemanticQueryBuilder::build(const ParsedIntent &intent)
         plan.recentOptions->setSearchMethod(SearchMethod::Realtime);
 
         FileNameOptionsAPI recentApi(*plan.recentOptions);
+        recentApi.setEntryKind(entryKind);
         if (!intent.fileExtensions().isEmpty()) {
             recentApi.setFileExtensions(intent.fileExtensions());
         }
@@ -55,15 +59,18 @@ SemanticSearchPlan SemanticQueryBuilder::build(const ParsedIntent &intent)
     }
 
     // Determine time field strategy
-    if (intent.timeConstraint().isValid() && intent.timeConstraint().timeField() == TimeField::Unspecified) {
-        // Time constraint exists but no action specified → search both birth and modify time
-        plan.timeField = TimeField::Both;
-    } else if (intent.timeConstraint().timeField() == TimeField::BirthTime) {
-        plan.timeField = TimeField::BirthTime;
-    } else if (intent.timeConstraint().timeField() == TimeField::ModifyTime) {
-        plan.timeField = TimeField::ModifyTime;
-    } else {
-        plan.timeField = TimeField::ModifyTime;
+    switch (intent.timeConstraint().timeField()) {
+    case TimeField::Unspecified:
+        // Time constraint exists but no action specified → legacy two-field union
+        plan.timeField = TimeField::BirthOrModify;
+        break;
+    case TimeField::BirthTime:
+    case TimeField::ModifyTime:
+    case TimeField::AccessTime:
+    case TimeField::BirthOrModify:
+    case TimeField::Both:
+        plan.timeField = intent.timeConstraint().timeField();
+        break;
     }
 
     // Base options shared across all search paths
@@ -81,6 +88,7 @@ SemanticSearchPlan SemanticQueryBuilder::build(const ParsedIntent &intent)
     if (enableFileName) {
         SearchOptions opts = baseOpts;
         FileNameOptionsAPI fnameApi(opts);
+        fnameApi.setEntryKind(entryKind);
 
         if (!intent.fileExtensions().isEmpty()) {
             fnameApi.setFileExtensions(intent.fileExtensions());
@@ -244,11 +252,19 @@ TimeRangeFilter SemanticQueryBuilder::buildTimeRangeFilter(const TimeConstraint 
     }
 
     // Set time field on the filter
-    if (tc.timeField() == TimeField::BirthTime || tc.timeField() == TimeField::ModifyTime) {
+    switch (tc.timeField()) {
+    case TimeField::BirthTime:
+    case TimeField::ModifyTime:
+    case TimeField::AccessTime:
+    case TimeField::BirthOrModify:
+    case TimeField::Both:
         filter.setTimeField(tc.timeField());
-    } else if (tc.timeField() == TimeField::Unspecified || tc.timeField() == TimeField::Both) {
-        // No specific time field or both requested → search both birth and modify time
-        filter.setTimeField(TimeField::Both);
+        break;
+    case TimeField::Unspecified:
+        // No specific time field requested → keep legacy birth/modify union;
+        // access time is only searched when explicitly requested.
+        filter.setTimeField(TimeField::BirthOrModify);
+        break;
     }
 
     return filter;
